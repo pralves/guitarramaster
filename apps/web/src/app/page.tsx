@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Carrossel } from '@/components/Carrossel';
 import { CartaoCurso } from '@/components/CartaoCurso';
+import { CartaoAnuncio, CartaoConteudo, CartaoPost, CartaoProduto, CartaoWorkshop } from '@/components/Secoes';
 import { siteUrl } from '@/lib/config';
 import { supabaseServidor } from '@/lib/supabase/server';
-import type { Aula, Banner, Curso } from '@/lib/tipos';
+import type { Anuncio, Aula, Banner, ConteudoEditorial, Curso, Post, Produto, Workshop } from '@/lib/tipos';
 
 const DEPOIMENTOS = [
   ['UJhs4JX5Wsc', 'Roberto Frejat', '', 'Ele é um professor excelente, toca guitarra muito bem e vocês têm muita coisa para aprender com ele.'],
@@ -14,6 +16,9 @@ const DEPOIMENTOS = [
 ] as const;
 const PONTOS = [['Improviso fluente', 'Aprenda a improvisar com fluência e tirar músicas de ouvido.'], ['Autonomia harmônica', 'Pare de ser um "papagaio" que só decora músicas.'], ['Do básico ao avançado', 'Das tríades até acordes de 11ª e 13ª.'], ['Material completo', 'PDFs, tablaturas e backing tracks para praticar.']] as const;
 
+const EXPLORE = [['/aulas-particulares', 'Aulas particulares', 'Individuais e ao vivo, pelo Zoom.'], ['/workshops', 'Workshops', 'Encontros presenciais no Rio de Janeiro.'], ['/videoblog', 'Videoblog', 'Pílulas de teoria musical, música e guitarra.'], ['/entrevistas', 'Entrevistas', 'Conversas com músicos convidados.'], ['/comunidade', 'Comunidade', 'Mostre seu som em vídeo, áudio ou texto.'], ['/bandas', 'Bandas e músicos', 'Forme sua banda e publique seu currículo musical.'], ['/loja', 'Loja', 'Livros, instrumentos e acessórios.'], ['/cursos/minicurso', 'Minicurso grátis', 'Quatro aulas para começar hoje.']] as const;
+const Faixa = ({ titulo, href, itens }: { titulo: string; href: string; itens: ReactNode[] }) => (itens.length ? <section className="px-6 py-10 xl:px-0"><div className="flex flex-wrap items-end justify-between gap-4"><h2 className="titulo text-3xl md:text-4xl">{titulo}</h2><Link className="elo" href={href}>Ver tudo</Link></div><div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{itens}</div></section> : null);
+
 export default async function Inicio() {
   const db = await supabaseServidor();
   const agora = new Date().toISOString();
@@ -22,6 +27,10 @@ export default async function Inicio() {
     db.from('cursos').select('*,aulas(id)').eq('status', 'publicado').order('ordem').limit(6),
     db.from('cursos').select('id,aulas(*)').eq('slug', 'minicurso').maybeSingle(),
   ]);
+  const [wk, bl, en, po, an, pr] = await Promise.all([
+    db.from('workshops').select('*').eq('publicado', true).gt('inicio', agora).order('inicio').limit(3), db.from('conteudos').select('*').eq('tipo', 'blog').eq('publicado', true).lte('publicado_em', agora).order('publicado_em', { ascending: false }).limit(3),
+    db.from('conteudos').select('*').eq('tipo', 'entrevista').eq('publicado', true).lte('publicado_em', agora).order('publicado_em', { ascending: false }).limit(3), db.from('posts').select('*').eq('status', 'aprovado').order('created_at', { ascending: false }).limit(3),
+    db.from('anuncios').select('*').eq('status', 'aprovado').eq('ativo', true).order('created_at', { ascending: false }).limit(3), db.from('produtos').select('*').eq('ativo', true).order('ordem').limit(3)]);
   const lista = (cursos ?? []) as (Curso & { aulas: { id: number }[] })[];
   const aulasMini = ((mini?.aulas ?? []) as Aula[]).sort((a, b) => a.ordem - b.ordem);
   const dados = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Guitarra Master', url: siteUrl(), logo: `${siteUrl()}/icon.png`, founder: { '@type': 'Person', name: 'Alexandre Valladão' } };
@@ -49,6 +58,14 @@ export default async function Inicio() {
           <h2 className="h2">Cursos</h2>
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{lista.map((c) => <CartaoCurso key={c.id} c={c} aulas={c.aulas.length} />)}</div>
         </section>
+
+        <section id="explore" className="px-6 py-12 xl:px-0"><h2 className="h2">Muito além das aulas</h2><div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{EXPLORE.map(([h, t, d]) => <Link key={h} href={h} className="cartao block transition hover:border-orange-300 hover:bg-white/10"><h3 className="titulo text-2xl">{t}</h3><p className="mt-3 text-sm leading-relaxed text-slate-300">{d}</p></Link>)}</div></section>
+        <Faixa titulo="Próximos workshops" href="/workshops" itens={((wk.data ?? []) as Workshop[]).map((w) => <CartaoWorkshop key={w.id} w={w} />)} />
+        <Faixa titulo="Videoblog" href="/videoblog" itens={((bl.data ?? []) as ConteudoEditorial[]).map((c) => <CartaoConteudo key={c.id} c={c} />)} />
+        <Faixa titulo="Entrevistas" href="/entrevistas" itens={((en.data ?? []) as ConteudoEditorial[]).map((c) => <CartaoConteudo key={c.id} c={c} />)} />
+        <Faixa titulo="Da comunidade" href="/comunidade" itens={((po.data ?? []) as Post[]).map((p) => <CartaoPost key={p.id} p={p} />)} />
+        <Faixa titulo="Bandas e músicos" href="/bandas" itens={((an.data ?? []) as Anuncio[]).map((a) => <CartaoAnuncio key={a.id} a={a} />)} />
+        <Faixa titulo="Loja" href="/loja" itens={((pr.data ?? []) as Produto[]).map((p) => <CartaoProduto key={p.id} p={p} />)} />
 
         <section id="depoimentos" className="rounded-[2rem] bg-claro px-6 py-12 text-slate-950 md:px-10 lg:px-14">
           <h2 className="h2">Depoimentos</h2>

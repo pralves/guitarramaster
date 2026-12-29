@@ -67,9 +67,14 @@ Deno.serve(async (req) => {
       const f = await buscar(`/authorized_payments/${dataId}`);
       if (f) await registrarCobranca(f, String(f.payment?.status ?? f.status));
     } else if (tipo === 'payment') {
-      // As devoluções chegam por aqui. Os demais pagamentos já são tratados pelo aviso da cobrança.
       const pg = await buscar(`/v1/payments/${dataId}`);
-      if (pg && DEVOLVIDO.includes(pg.status)) {
+      const pedido = String(pg?.external_reference ?? '').match(/^pedido:([0-9a-f-]{36})$/)?.[1];
+      if (pedido) {
+        const feito = pg.status === 'approved' && pg.currency_id === 'BRL' ? await db.rpc('confirmar_pedido', { p_id: pedido, p_pagamento: dataId, p_valor_centavos: Math.round(Number(pg.transaction_amount) * 100) })
+          : DEVOLVIDO.includes(pg.status) ? await db.rpc('devolver_pedido', { p_id: pedido, p_pagamento: dataId }) : null;
+        if (feito?.error) throw feito.error;
+      // Assinaturas: só as devoluções chegam por aqui; o pagamento já é tratado pelo aviso da cobrança.
+      } else if (pg && DEVOLVIDO.includes(pg.status)) {
         const achadas = await buscar(`/authorized_payments/search?payment_id=${dataId}`);
         const f = achadas?.results?.find((x: { payment?: { id?: number | string } }) => String(x.payment?.id) === dataId);
         if (f) await registrarCobranca(f, pg.status);

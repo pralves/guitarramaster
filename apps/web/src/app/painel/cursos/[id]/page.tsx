@@ -1,3 +1,4 @@
+import { Dobra } from '@/components/Dobra';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EnvioMaterial, EnvioVideo } from '@/components/Envios';
@@ -37,6 +38,6 @@ export default async function Editar({ params }: { params: Promise<{ id: string 
           <div><h3 className="font-bold">Materiais e referências</h3><ul className="mt-3 divide-y divide-white/10">{a.materiais.map((m) => <li key={m.id} className="flex justify-between gap-4 py-2 text-sm"><span>{m.titulo}{m.url ? ` (${new URL(m.url).hostname})` : ''}</span><form action={apagarMaterial}><input type="hidden" name="id" value={m.id} /><BotaoAcao confirmar="Apagar este material?">Apagar</BotaoAcao></form></li>)}</ul>
             <div className="mt-4 grid gap-6 md:grid-cols-2"><EnvioMaterial aulaId={a.id} /><Formulario acao={salvarLink} limparAoSalvar className="space-y-3"><input type="hidden" name="aula_id" value={a.id} /><label className="rotulo">Título do link<input className="campo" name="titulo" required maxLength={160} /></label><label className="rotulo">Endereço<input className="campo" type="url" name="url" placeholder="https://" required /></label><button className="btn2 mini">Adicionar link</button></Formulario></div></div>
           <form action={apagarAula}><input type="hidden" name="id" value={a.id} /><BotaoAcao confirmar="Apagar a aula, com vídeo, materiais, perguntas e comentários?">Apagar aula</BotaoAcao></form></div></details>)}</div>
-      <details className="cartao mt-6" open={!aulas.length}><summary className="font-bold text-orange-300">Adicionar aula</summary><div className="mt-6"><FormAula key={aulas.length} cursoId={c.id} ordem={(aulas.at(-1)?.ordem ?? 0) + 1} /></div></details></section>
+      <Dobra className="cartao mt-6" aberto={!aulas.length}><summary className="font-bold text-orange-300">Adicionar aula</summary><div className="mt-6"><FormAula key={aulas.length} cursoId={c.id} ordem={(aulas.at(-1)?.ordem ?? 0) + 1} /></div></Dobra></section>
     <Formulario acao={apagarCurso} confirmar="Apagar o curso inteiro? Não dá para desfazer." className="mt-14"><input type="hidden" name="id" value={c.id} /><button className="elo text-sm">Apagar curso</button></Formulario></>;
 }

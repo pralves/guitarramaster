@@ -26,6 +26,26 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  // Compra avulsa: produto, workshop ou aula particular. O pedido já foi criado e validado pelo banco.
+  if (corpo.acao === 'pedido') {
+    const { data: o } = await db.from('pedidos').select('id,titulo,quantidade,valor_centavos,frete_centavos,status,created_at').eq('id', String(corpo.pedido_id)).eq('user_id', user.id).maybeSingle();
+    const limite = o ? new Date(new Date(o.created_at).getTime() + 3600e3) : null;
+    if (!o || o.status !== 'pendente' || !limite || limite.getTime() < Date.now() + 60e3) return json({ erro: 'Este pedido não está mais aberto. Faça um novo.' }, 400);
+    const site = Deno.env.get('SITE_URL') ?? 'https://guitarramaster.com.br', volta = (s: string) => `${site}/conta/pedidos?situacao=${s}`;
+    const r = await fetch(`${MP}/checkout/preferences`, {
+      method: 'POST', headers: { ...cab, 'X-Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        items: [{ id: o.id, title: `Guitarra Master: ${o.titulo}`.slice(0, 250), quantity: 1, currency_id: 'BRL', unit_price: o.valor_centavos / 100 }, ...(o.frete_centavos ? [{ id: 'frete', title: 'Frete', quantity: 1, currency_id: 'BRL', unit_price: o.frete_centavos / 100 }] : [])],
+        external_reference: `pedido:${o.id}`, back_urls: { success: volta('ok'), pending: volta('ok'), failure: volta('falhou') }, auto_return: 'approved', statement_descriptor: 'GUITARRAMASTER',
+        // Boleto fica de fora: a reserva de estoque e de vaga dura 1 hora.
+        payment_methods: { excluded_payment_types: [{ id: 'ticket' }] }, expires: true, expiration_date_to: limite.toISOString(),
+      }),
+    });
+    const mp = await r.json().catch(() => ({}));
+    if (!r.ok || !mp.init_point) { console.error('preferencia', r.status, JSON.stringify(mp)); return json({ erro: 'O Mercado Pago não respondeu como esperado. Tente de novo em instantes.' }, 502); }
+    return json({ url: mp.init_point });
+  }
+
   // O Mercado Pago exige que a conta que paga tenha este e-mail; ele pode ser diferente do login no site.
   const pagador = String(corpo.email_pagador || user.email).trim().toLowerCase();
   if (pagador.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pagador)) return json({ erro: 'Confira o e-mail da sua conta no Mercado Pago.' }, 400);

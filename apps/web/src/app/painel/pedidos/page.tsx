@@ -1,0 +1,12 @@
+import { reais } from '@gm/core';
+import { Formulario } from '@/components/Forms';
+import { salvarPedido } from '@/lib/acoes/secoes';
+import { dataHora } from '@/lib/formatos';
+import { exigirAdmin } from '@/lib/sessao';
+import { NOME_PEDIDO, type Pedido } from '@/lib/tipos';
+export default async function GestaoPedidos({ searchParams }: { searchParams: Promise<{ situacao?: string }> }) {
+  const { db } = await exigirAdmin(), { situacao } = await searchParams, s = situacao && situacao in NOME_PEDIDO ? situacao : undefined; let q = db.from('pedidos').select('*,perfis(nome,email)').order('created_at', { ascending: false }).limit(100); if (s) q = q.eq('status', s);
+  const { data } = await q, ps = (data ?? []) as (Pedido & { perfis: { nome: string; email: string } | null })[];
+  return <><h1 className="h2">Pedidos</h1><p className="mt-3 text-slate-300">Loja, workshops e aulas particulares, até 100 por vez. O pagamento muda a situação sozinho.</p><form className="mt-6 flex items-end gap-4"><label className="rotulo">Situação<select className="campo py-2.5 text-sm" name="situacao" defaultValue={s ?? ''}><option value="">Todas</option>{Object.entries(NOME_PEDIDO).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label><button className="btn2 mini mb-0.5">Filtrar</button></form>
+    {!ps.length && <p className="mt-8 text-slate-300">Nenhum pedido.</p>}<ul className="mt-8 space-y-4">{ps.map((p) => { const e = p.endereco; return <li key={p.id} className="cartao"><p className="font-bold">{p.titulo}{p.quantidade > 1 ? ` (${p.quantidade} unidades)` : ''}, {reais(p.valor_centavos + p.frete_centavos)}</p><p className="mt-1 text-sm text-slate-300">{p.perfis?.nome}, {p.perfis?.email}. {dataHora(p.created_at)}</p>{e && <p className="mt-2 text-sm text-slate-200">Entregar para {e.nome}, {e.telefone}. {e.rua}, {e.numero}{e.complemento ? `, ${e.complemento}` : ''}, {e.bairro}, {e.cidade}/{e.uf}, CEP {e.cep}</p>}<Formulario acao={salvarPedido} className="mt-4 flex flex-wrap items-end gap-4"><input type="hidden" name="id" value={p.id} /><label className="rotulo">Situação<select className="campo py-2.5 text-sm" name="status" defaultValue={p.status}>{Object.entries(NOME_PEDIDO).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>{p.tipo === 'produto' && <label className="rotulo">Rastreio<input className="campo py-2.5 text-sm" name="rastreio" defaultValue={p.rastreio ?? ''} maxLength={120} /></label>}<button className="btn2 mini mb-0.5">Salvar</button></Formulario></li>; })}</ul></>;
+}

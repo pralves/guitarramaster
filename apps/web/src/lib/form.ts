@@ -15,3 +15,9 @@ export const erroDoBanco = (e: { message: string; code?: string }) => {
   console.error(e);
   return 'Não foi possível salvar agora. Tente de novo.';
 };
+export const inteiro = (f: FormData, n: string) => { const t = texto(f, n), v = Number(t); return t && Number.isInteger(v) ? v : null; };
+/** "Blues, Rock, blues" vira ['Blues', 'Rock']. */
+export function lista(f: FormData, n: string, max = 10) {
+  const vistos = new Set<string>();
+  return texto(f, n).split(',').map((x) => x.trim().slice(0, 40)).filter((x) => x && !vistos.has(x.toLowerCase()) && vistos.add(x.toLowerCase())).slice(0, max);
+}

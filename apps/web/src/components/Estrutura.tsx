@@ -4,19 +4,22 @@ import { sessao } from '@/lib/sessao';
 import { sair } from '@/lib/acoes/auth';
 import { EMPRESA } from '@/lib/config';
 
-const MENU = [['/cursos', 'Cursos'], ['/cursos/minicurso', 'Minicurso grátis'], ['/#professor', 'Professor'], ['/#depoimentos', 'Depoimentos']] as const;
+const MENU = [['/cursos', 'Cursos'], ['/cursos/minicurso', 'Minicurso grátis'], ['/aulas-particulares', 'Aulas particulares'], ['/workshops', 'Workshops'], ['/videoblog', 'Videoblog'], ['/entrevistas', 'Entrevistas'], ['/comunidade', 'Comunidade'], ['/bandas', 'Bandas e músicos'], ['/loja', 'Loja'], ['/#professor', 'Professor'], ['/#depoimentos', 'Depoimentos']] as const;
 export async function Topo() {
   const { perfil } = await sessao();
   const equipe = perfil && perfil.papel !== 'aluno' && !perfil.bloqueado;
-  const itens = <>{MENU.map(([h, t]) => <Link key={h} href={h} className="hover:text-white">{t}</Link>)}
-    {equipe && <Link href="/painel" className="text-orange-300 hover:text-white">Painel</Link>}
+  const secoes = MENU.map(([h, t]) => <Link key={h} href={h} className="whitespace-nowrap hover:text-orange-300">{t}</Link>);
+  const conta = <>{equipe && <Link href="/painel" className="text-orange-300 hover:text-white">Painel</Link>}
     {perfil ? <><Link href="/conta" className="hover:text-white">Minha área</Link><form action={sair}><button className="uppercase tracking-widest hover:text-white">Sair</button></form></> : <Link href="/entrar" className="rounded-full bg-orange-400 px-5 py-2.5 text-orange-950 hover:bg-orange-300">Entrar</Link>}</>;
   return (
-    <header className="relative z-20 mx-auto flex max-w-[96rem] items-center justify-between gap-6 px-6 py-4 xl:px-12">
-      <Link href="/" aria-label="Guitarra Master, página inicial"><img src="/images/logo.png" alt="Guitarra Master" width={400} height={150} className="h-14 w-auto md:h-20" /></Link>
-      <nav aria-label="Principal" className="hidden items-center gap-8 text-xs font-semibold uppercase tracking-widest text-slate-300 lg:flex">{itens}</nav>
-      <details className="relative lg:hidden"><summary className="list-none rounded-full border border-white/20 px-5 py-2.5 text-xs font-bold uppercase tracking-widest">Menu</summary>
-        <nav aria-label="Principal" className="absolute right-0 mt-3 flex w-60 flex-col items-start gap-5 rounded-2xl border border-white/10 bg-cartao p-6 text-xs font-semibold uppercase tracking-widest text-slate-200 shadow-2xl">{itens}</nav></details>
+    <header className="relative z-20 mx-auto max-w-[96rem] px-6 pt-4 lg:pb-4 xl:px-12">
+      <div className="flex items-center justify-between gap-6 pb-4 lg:pb-3">
+        <Link href="/" aria-label="Guitarra Master, página inicial"><img src="/images/logo.png" alt="Guitarra Master" width={400} height={150} className="h-14 w-auto md:h-20" /></Link>
+        <div className="hidden items-center gap-8 text-xs font-semibold uppercase tracking-widest text-slate-300 lg:flex">{conta}</div>
+        <details className="relative lg:hidden"><summary className="list-none rounded-full border border-white/20 px-5 py-2.5 text-xs font-bold uppercase tracking-widest">Menu</summary>
+          <nav aria-label="Principal" className="absolute right-0 mt-3 flex w-64 flex-col items-start gap-4 rounded-2xl border border-white/10 bg-cartao p-6 text-xs font-semibold uppercase tracking-widest text-slate-200 shadow-2xl">{secoes}<div className="flex w-full flex-col items-start gap-4 border-t border-white/10 pt-4">{conta}</div></nav></details>
+      </div>
+      <nav aria-label="Principal" className="hidden flex-wrap justify-between gap-x-5 gap-y-2 border-t border-white/10 pt-3 text-[0.82rem] font-semibold text-slate-200 lg:flex">{secoes}</nav>
     </header>
   );
 }
