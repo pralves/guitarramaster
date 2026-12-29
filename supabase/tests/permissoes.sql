@@ -10,7 +10,7 @@ insert into auth.users(id,email,raw_user_meta_data) values
  ('00000000-0000-0000-0000-000000000003','ana@x.com','{"nome":"Ana Paula","data_nascimento":"1990-01-01"}'),
  ('00000000-0000-0000-0000-000000000004','beto@x.com','{"nome":"Beto","data_nascimento":"2014-01-01"}'),
  ('00000000-0000-0000-0000-000000000005','caio@x.com','{"nome":"Caio","data_nascimento":"1985-01-01"}');
-select pg_temp.ok((select papel='admin' from public.perfis where email like 'paulo%'),'admin inicial');
+select pg_temp.ok((select papel='admin' from public.perfis where email ='admin@exemplo.com'),'admin inicial');
 select pg_temp.ok((select papel='aluno' from public.perfis where email='prof@x.com'),'cadastro não escolhe o próprio papel');
 update public.perfis set papel='professor' where email='prof@x.com';
 update public.cursos set libera_em = now() - interval '1 day' where libera_em is not null;
