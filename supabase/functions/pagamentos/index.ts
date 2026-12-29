@@ -26,6 +26,10 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  // O Mercado Pago exige que a conta que paga tenha este e-mail; ele pode ser diferente do login no site.
+  const pagador = String(corpo.email_pagador || user.email).trim().toLowerCase();
+  if (pagador.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pagador)) return json({ erro: 'Confira o e-mail da sua conta no Mercado Pago.' }, 400);
+
   // Preço e título vêm sempre do banco, nunca do navegador.
   let alvo: { curso_id?: number; trilha_id?: number }, titulo: string, valor: number, periodicidade: 'mensal' | 'anual';
   if (corpo.acao === 'mensal') {
@@ -51,7 +55,7 @@ Deno.serve(async (req) => {
   const r = await fetch(`${MP}/preapproval`, {
     method: 'POST', headers: { ...cab, 'X-Idempotency-Key': nova.id },
     body: JSON.stringify({
-      reason: `Guitarra Master: ${titulo}`, external_reference: nova.id, payer_email: user.email, back_url: `${site}/conta?assinatura=ok`, status: 'pending',
+      reason: `Guitarra Master: ${titulo}`, external_reference: nova.id, payer_email: pagador, back_url: `${site}/conta?assinatura=ok`, status: 'pending',
       auto_recurring: { frequency: periodicidade === 'anual' ? 12 : 1, frequency_type: 'months', transaction_amount: valor / 100, currency_id: 'BRL' },
     }),
   });

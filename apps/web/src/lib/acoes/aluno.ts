@@ -17,7 +17,7 @@ async function pagamentos(corpo: Record<string, unknown>): Promise<{ url?: strin
 }
 export async function assinar(_: Estado, f: FormData): Promise<Estado> {
   const acao = texto(f, 'plano') === 'anual' ? 'anual' : 'mensal';
-  const r = await pagamentos({ acao, curso_id: id(f, 'curso_id'), trilha_id: id(f, 'trilha_id') });
+  const r = await pagamentos({ acao, curso_id: id(f, 'curso_id'), trilha_id: id(f, 'trilha_id'), email_pagador: texto(f, 'email_pagador') });
   if (!r.url) return { erro: r.erro ?? 'Não foi possível abrir o pagamento.' };
   if (!/^https:\/\/([a-z0-9-]+\.)*mercadopago\.com(\.br)?\//.test(r.url)) return { erro: 'Endereço de pagamento inesperado.' };
   redirect(r.url);

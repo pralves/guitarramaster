@@ -5,7 +5,7 @@ import { cache } from 'react';
 import { reais } from '@gm/core';
 import { Pagina } from '@/components/Estrutura';
 import { Formulario } from '@/components/Forms';
-import { PlanoAnual } from '@/components/Planos';
+import { EmailPagador, PlanoAnual } from '@/components/Planos';
 import { assinar } from '@/lib/acoes/aluno';
 import { siteUrl } from '@/lib/config';
 import { data, dataHora, liberado } from '@/lib/formatos';
@@ -60,7 +60,7 @@ export default async function PaginaCurso({ params }: P) {
                 <p className="mt-3 text-sm text-slate-300">{c.gratuito ? 'Crie sua conta e assista às 4 aulas quando quiser.' : 'Renova todo mês até você cancelar. Reembolso em até 7 dias da compra.'}</p>
                 {!aberto && <p className="mt-4 font-semibold text-orange-300">Abre em {data(c.libera_em!)}</p>}
                 {!perfil ? <Link href={c.gratuito ? `/cadastro?proximo=${encodeURIComponent(`/cursos/${slug}`)}` : entrar} className="btn mt-5 w-full">{c.gratuito ? 'Criar conta grátis' : aberto ? 'Entrar e assinar' : 'Entrar'}</Link>
-                  : !c.gratuito && aberto && c.status === 'publicado' ? <Formulario acao={assinar} className="mt-5"><input type="hidden" name="plano" value="mensal" /><input type="hidden" name="curso_id" value={c.id} /><button className="btn w-full">Assinar por mês</button></Formulario> : null}
+                  : !c.gratuito && aberto && c.status === 'publicado' ? <Formulario acao={assinar} className="mt-5"><input type="hidden" name="plano" value="mensal" /><input type="hidden" name="curso_id" value={c.id} /><EmailPagador /><button className="btn w-full">Assinar por mês</button></Formulario> : null}
               </>}
           </div>
           {!acesso && c.trilhas?.ativa && c.trilhas.preco_anual_centavos && <PlanoAnual trilha={c.trilhas} cursos={[c]} />}
