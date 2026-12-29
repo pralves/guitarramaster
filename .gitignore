@@ -1,6 +1,7 @@
-dist/
-node_modules/
-.DS_Store
+node_modules
+.next
+.turbo
+*.tsbuildinfo
 .env
 .env.*
 !.env.example

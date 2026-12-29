@@ -1,0 +1,39 @@
+# Projeto Docker "guitarramaster-beta" na VPS srv1511110. Segredos ficam nas variáveis do projeto na VPS, nunca aqui.
+services:
+  web:
+    image: ghcr.io/pralves/guitarramaster:${IMAGE_TAG:-beta}
+    container_name: guitarramaster-beta
+    restart: unless-stopped
+    environment:
+      SITE_URL: https://beta.guitarramaster.com.br
+      ALLOW_INDEXING: "false"
+      GOOGLE_LOGIN: ${GOOGLE_LOGIN:-false}
+      BUNNY_LIBRARY_ID: ${BUNNY_LIBRARY_ID:-}
+      BUNNY_API_KEY: ${BUNNY_API_KEY:-}
+      BUNNY_TOKEN_KEY: ${BUNNY_TOKEN_KEY:-}
+    expose: ["3000"]
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [traefik-proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-proxy
+      - "traefik.http.routers.guitarramaster-beta.rule=Host(`beta.guitarramaster.com.br`)"
+      - traefik.http.routers.guitarramaster-beta.entrypoints=websecure
+      - traefik.http.routers.guitarramaster-beta.tls.certresolver=letsencrypt
+      - traefik.http.routers.guitarramaster-beta.service=guitarramaster-beta
+      - traefik.http.routers.guitarramaster-beta.middlewares=guitarramaster-beta-noindex
+      - "traefik.http.middlewares.guitarramaster-beta-noindex.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow"
+      - "traefik.http.routers.guitarramaster-beta-http.rule=Host(`beta.guitarramaster.com.br`)"
+      - traefik.http.routers.guitarramaster-beta-http.entrypoints=web
+      - traefik.http.routers.guitarramaster-beta-http.service=guitarramaster-beta
+      - traefik.http.routers.guitarramaster-beta-http.middlewares=guitarramaster-beta-https
+      - traefik.http.middlewares.guitarramaster-beta-https.redirectscheme.scheme=https
+      - traefik.http.services.guitarramaster-beta.loadbalancer.server.port=3000
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  traefik-proxy:
+    external: true
