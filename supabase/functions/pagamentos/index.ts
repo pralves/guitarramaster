@@ -63,6 +63,10 @@ Deno.serve(async (req) => {
   if (!r.ok || !mp.init_point) {
     console.error('preapproval', r.status, JSON.stringify(mp));
     await db.from('assinaturas').delete().eq('id', nova.id);
+    // Recusas ligadas ao e-mail do pagador: a pessoa consegue resolver, então a mensagem diz como.
+    const motivo = String(mp.message ?? '');
+    if (r.status === 400 && motivo === 'User bad request') return json({ erro: 'O Mercado Pago não encontrou conta com este e-mail. Informe o e-mail da sua conta lá ou crie uma, grátis, em mercadopago.com.br.' }, 400);
+    if (r.status === 400 && motivo.startsWith('Both payer and collector')) return json({ erro: 'O Mercado Pago não aceita este e-mail nesta compra. Use o e-mail de outra conta do Mercado Pago.' }, 400);
     return json({ erro: 'O Mercado Pago não respondeu como esperado. Tente de novo em instantes.' }, 502);
   }
   await db.from('assinaturas').update({ mp_preapproval_id: mp.id }).eq('id', nova.id);
