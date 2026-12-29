@@ -1,6 +1,6 @@
 // Recebe os avisos do Mercado Pago. Sem JWT: a autenticidade vem da assinatura x-signature.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { assinaturaValida, calcularValidade, situacaoDaAssinatura } from '../_shared/mp.ts';
+import { assinaturaValida, calcularValidade, DEVOLVIDO, devolucaoEncerraAcesso, situacaoDaAssinatura } from '../_shared/mp.ts';
 
 const resposta = (t: string, status = 200) => new Response(t, { status });
 
@@ -14,15 +14,48 @@ Deno.serve(async (req) => {
   if (!dataId || !/^[A-Za-z0-9_-]+$/.test(dataId)) return resposta('ignorado');
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const mp = (caminho: string, init: RequestInit = {}) => fetch(`https://api.mercadopago.com${caminho}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
   const buscar = async (caminho: string) => {
-    const r = await fetch(`https://api.mercadopago.com${caminho}`, { headers: { Authorization: `Bearer ${token}` } });
+    const r = await mp(caminho);
+    if (r.status === 404) return null;
     if (!r.ok) throw new Error(`${caminho} ${r.status}`);
     return r.json();
+  };
+  // deno-lint-ignore no-explicit-any
+  const registrarCobranca = async (f: any, situacao: string) => {
+    const { data: a, error: e0 } = await db.from('assinaturas').select('id,status,periodicidade,valido_ate,mp_preapproval_id').eq('mp_preapproval_id', f.preapproval_id).maybeSingle();
+    if (e0) throw e0;
+    if (!a) return;
+    const { data: antes, error: e1 } = await db.from('pagamentos').select('status,pago_em').eq('id', String(f.id)).maybeSingle();
+    if (e1) throw e1;
+    const devolvido = DEVOLVIDO.includes(situacao);
+    if (antes && DEVOLVIDO.includes(antes.status) && !devolvido) return; // aviso atrasado não desfaz a devolução
+    const quando = new Date(antes?.pago_em ?? f.debit_date ?? f.date_created), pago = situacao === 'approved' || devolvido;
+    if (situacao === 'approved') {
+      const fim = calcularValidade(quando, a.periodicidade);
+      const muda = { ...(!a.valido_ate || new Date(a.valido_ate) < fim ? { valido_ate: fim.toISOString() } : {}), ...(a.status === 'pendente' ? { status: 'ativa' } : {}) };
+      if (Object.keys(muda).length) { const { error } = await db.from('assinaturas').update(muda).eq('id', a.id); if (error) throw error; }
+    } else if (devolvido && devolucaoEncerraAcesso(a.valido_ate, quando, a.periodicidade)) {
+      // Devolvido o período atual: encerra o acesso e cancela no Mercado Pago, para não cobrar de novo.
+      if (a.status !== 'cancelada') {
+        const r = await mp(`/preapproval/${a.mp_preapproval_id}`, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
+        if (!r.ok) {
+          const p = await buscar(`/preapproval/${a.mp_preapproval_id}`);
+          if (p?.status !== 'cancelled') throw new Error(`cancelar ${r.status}`);
+        }
+      }
+      const agora = new Date().toISOString();
+      const { error } = await db.from('assinaturas').update({ valido_ate: agora, ...(a.status !== 'cancelada' ? { status: 'cancelada', cancelada_em: agora } : {}) }).eq('id', a.id);
+      if (error) throw error;
+    }
+    const { error } = await db.from('pagamentos').upsert({ id: String(f.id), assinatura_id: a.id, valor_centavos: Math.round(Number(f.transaction_amount) * 100), status: situacao, pago_em: pago ? quando.toISOString() : null });
+    if (error) throw error;
   };
   const tipo = String(corpo.type ?? url.searchParams.get('type') ?? '');
   try {
     if (tipo === 'subscription_preapproval') {
       const p = await buscar(`/preapproval/${dataId}`);
+      if (!p) return resposta('ignorado');
       const status = situacaoDaAssinatura(p.status);
       const { data: atual } = await db.from('assinaturas').select('id,status').eq('mp_preapproval_id', p.id).maybeSingle();
       // Cancelada não volta: uma nova compra cria outra assinatura. O acesso depende do pagamento, não deste aviso.
@@ -32,21 +65,14 @@ Deno.serve(async (req) => {
       }
     } else if (tipo === 'subscription_authorized_payment') {
       const f = await buscar(`/authorized_payments/${dataId}`);
-      const { data: a } = await db.from('assinaturas').select('id,periodicidade,valido_ate').eq('mp_preapproval_id', f.preapproval_id).maybeSingle();
-      if (!a) return resposta('assinatura desconhecida');
-      const situacao = String(f.payment?.status ?? f.status), quando = new Date(f.debit_date ?? f.date_created);
-      const { error } = await db.from('pagamentos').upsert({ id: String(f.id), assinatura_id: a.id, valor_centavos: Math.round(Number(f.transaction_amount) * 100), status: situacao, pago_em: situacao === 'approved' ? quando.toISOString() : null });
-      if (error) throw error;
-      if (situacao === 'approved') {
-        const fim = calcularValidade(quando, a.periodicidade);
-        if (!a.valido_ate || new Date(a.valido_ate) < fim) {
-          const { error: e } = await db.from('assinaturas').update({ valido_ate: fim.toISOString() }).eq('id', a.id);
-          if (e) throw e;
-        }
-        await db.from('assinaturas').update({ status: 'ativa' }).eq('id', a.id).eq('status', 'pendente');
-      } else if (situacao === 'refunded' || situacao === 'charged_back') {
-        const { error: e } = await db.from('assinaturas').update({ valido_ate: new Date().toISOString() }).eq('id', a.id);
-        if (e) throw e;
+      if (f) await registrarCobranca(f, String(f.payment?.status ?? f.status));
+    } else if (tipo === 'payment') {
+      // As devoluções chegam por aqui. Os demais pagamentos já são tratados pelo aviso da cobrança.
+      const pg = await buscar(`/v1/payments/${dataId}`);
+      if (pg && DEVOLVIDO.includes(pg.status)) {
+        const achadas = await buscar(`/authorized_payments/search?payment_id=${dataId}`);
+        const f = achadas?.results?.find((x: { payment?: { id?: number | string } }) => String(x.payment?.id) === dataId);
+        if (f) await registrarCobranca(f, pg.status);
       }
     }
     return resposta('ok');

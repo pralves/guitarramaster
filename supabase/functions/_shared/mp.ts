@@ -37,3 +37,8 @@ export async function assinaturaValida(p: { segredo: string; cabecalho: string |
 export type SituacaoMp = 'ativa' | 'suspensa' | 'cancelada' | 'pendente';
 export const situacaoDaAssinatura = (statusMp: string): SituacaoMp =>
   ({ authorized: 'ativa', paused: 'suspensa', cancelled: 'cancelada' } as Record<string, SituacaoMp>)[statusMp] ?? 'pendente';
+
+export const DEVOLVIDO = ['refunded', 'charged_back'];
+/** O pagamento devolvido é o que sustenta o acesso atual? A devolução de um mês antigo não corta o mês em curso. */
+export const devolucaoEncerraAcesso = (validoAte: string | null, cobradoEm: Date, periodicidade: Periodicidade): boolean =>
+  !!validoAte && new Date(validoAte) <= calcularValidade(cobradoEm, periodicidade);

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { codigoYoutube, gerarSlug, lerReais, percentual, precisaResponsavel, reais, reaisCampo } from './index';
-import { assinaturaValida, calcularValidade, situacaoDaAssinatura } from '../../../supabase/functions/_shared/mp';
+import { assinaturaValida, calcularValidade, devolucaoEncerraAcesso, situacaoDaAssinatura } from '../../../supabase/functions/_shared/mp';
 
 describe('valores', () => {
   it('lê e mostra reais', () => {
@@ -26,6 +26,12 @@ describe('assinatura', () => {
     expect(calcularValidade(new Date('2027-01-04T12:00:00Z'), 'mensal').toISOString()).toBe('2027-02-07T12:00:00.000Z');
     expect(calcularValidade(new Date('2027-01-31T12:00:00Z'), 'mensal').toISOString()).toBe('2027-03-03T12:00:00.000Z');
     expect(calcularValidade(new Date('2027-01-04T12:00:00Z'), 'anual').toISOString()).toBe('2028-01-07T12:00:00.000Z');
+  });
+  it('devolução só encerra o período atual', () => {
+    const jan = new Date('2027-01-04T12:00:00Z');
+    expect(devolucaoEncerraAcesso('2027-02-07T12:00:00Z', jan, 'mensal')).toBe(true);
+    expect(devolucaoEncerraAcesso('2027-03-07T12:00:00Z', jan, 'mensal')).toBe(false);
+    expect(devolucaoEncerraAcesso(null, jan, 'mensal')).toBe(false);
   });
   it('só aceita aviso assinado', async () => {
     const v1 = createHmac('sha256', 's3').update('id:abc;request-id:r1;ts:10;').digest('hex');
