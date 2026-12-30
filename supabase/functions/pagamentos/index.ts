@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   if (pagador.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pagador)) return json({ erro: 'Confira o e-mail da sua conta no Mercado Pago.' }, 400);
 
   // Preço e título vêm sempre do banco, nunca do navegador.
-  let alvo: { curso_id?: number; trilha_id?: number }, titulo: string, valor: number, periodicidade: 'mensal' | 'anual';
+  let alvo: { curso_id?: number; trilha_id?: number; particular?: boolean }, titulo: string, valor: number, periodicidade: 'mensal' | 'anual';
   if (corpo.acao === 'mensal') {
     const { data: c } = await db.from('cursos').select('id,titulo,preco_mensal_centavos,gratuito,status,libera_em').eq('id', Number(corpo.curso_id)).maybeSingle();
     if (!c || c.status !== 'publicado' || c.gratuito || !c.preco_mensal_centavos) return json({ erro: 'Este curso não está à venda.' }, 400);
@@ -63,10 +63,13 @@ Deno.serve(async (req) => {
     const { count } = await db.from('cursos').select('id', { count: 'exact', head: true }).eq('trilha_id', t.id).eq('status', 'publicado').or(`libera_em.is.null,libera_em.lte.${new Date().toISOString()}`);
     if (!count) return json({ erro: 'As vendas desta trilha ainda não abriram.' }, 400);
     alvo = { trilha_id: t.id }; titulo = `Trilha ${t.nome} (anual)`; valor = t.preco_anual_centavos; periodicidade = 'anual';
+  } else if (corpo.acao === 'particular') {
+    const { data: c } = await db.from('config_particulares').select('aberta,valor_mensal_centavos,aulas_mes').eq('id', 1).maybeSingle();
+    if (!c?.aberta || !c.valor_mensal_centavos) return json({ erro: 'O plano mensal de aulas particulares não está aberto.' }, 400);
+    alvo = { particular: true }; titulo = `Aulas particulares, ${c.aulas_mes} por mês`; valor = c.valor_mensal_centavos; periodicidade = 'mensal';
   } else return json({ erro: 'Pedido inválido.' }, 400);
 
-  const coluna = alvo.curso_id ? 'curso_id' : 'trilha_id';
-  const { data: ja } = await db.from('assinaturas').select('id').eq('user_id', user.id).eq(coluna, (alvo.curso_id ?? alvo.trilha_id)!).eq('status', 'ativa').gt('valido_ate', new Date().toISOString()).limit(1);
+  const { data: ja } = await db.from('assinaturas').select('id').eq('user_id', user.id).match(alvo).eq('status', 'ativa').gt('valido_ate', new Date().toISOString()).limit(1);
   if (ja?.length) return json({ erro: 'Você já tem esta assinatura ativa.' }, 409);
 
   const { data: nova, error } = await db.from('assinaturas').insert({ user_id: user.id, ...alvo, periodicidade, valor_centavos: valor }).select('id').single();

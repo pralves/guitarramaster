@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { codigoYoutube, gerarSlug, lerReais } from '@gm/core';
 import { erroDoBanco, inteiro, lista, nulo, texto, type Estado } from '../form';
+import { dataHora } from '../formatos';
 import { exigirLogin } from '../sessao';
 import { PUBLICACAO_18 } from '../tipos';
 
@@ -129,12 +130,14 @@ export async function comprar(_: Estado, f: FormData): Promise<Estado> {
 }
 export async function pagarPedido(_: Estado, f: FormData): Promise<Estado> { const { db } = await exigirLogin(); return pagar(db, texto(f, 'id')); }
 export async function pedirParticular(_: Estado, f: FormData): Promise<Estado> {
-  const { db } = await exigirLogin();
-  if (texto(f, 'objetivo').length < 5 || texto(f, 'preferencias').length < 3) return { erro: 'Conte seu objetivo e os dias e horários que prefere.' };
-  const { error } = await db.from('particulares').insert({ instrumento: nulo(f, 'instrumento'), objetivo: texto(f, 'objetivo'), preferencias: texto(f, 'preferencias') });
+  const { db } = await exigirLogin(), opcoes = f.getAll('opcoes').map(String).filter((x) => !Number.isNaN(Date.parse(x))).slice(0, 3), livre = texto(f, 'preferencias');
+  if (texto(f, 'objetivo').length < 5) return { erro: 'Conte o que você quer trabalhar na aula.' };
+  if (!opcoes.length && livre.length < 3) return { erro: 'Marque um horário ou escreva os dias que prefere.' };
+  const preferencias = [opcoes.map(dataHora).join('; '), livre].filter(Boolean).join('. ').slice(0, 500);
+  const { error } = await db.from('particulares').insert({ instrumento: nulo(f, 'instrumento'), objetivo: texto(f, 'objetivo'), preferencias, opcoes, modalidade: texto(f, 'modalidade') === 'mensal' ? 'mensal' : 'avulsa' });
   if (error) return { erro: error.code === '42501' ? 'Os pedidos de aula particular estão fechados no momento.' : erroDoBanco(error) };
   tudo();
-  return { ok: 'Pedido enviado. O professor responde com data, horário e valor em Minha área, Aulas particulares.' };
+  return { ok: 'Pedido enviado. O professor responde em Minha área, Aulas particulares.' };
 }
 export async function mudarParticular(_: Estado, f: FormData): Promise<Estado> {
   const { db } = await exigirLogin(), acao = texto(f, 'acao'), { error } = await db.rpc('mudar_particular', { p_id: id(f), p_acao: acao, p_preferencias: texto(f, 'preferencias') });

@@ -1,4 +1,5 @@
 'use server';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { precisaResponsavel } from '@gm/core';
@@ -21,7 +22,10 @@ export async function entrar(_: Estado, f: FormData): Promise<Estado> {
   const db = await supabaseServidor();
   const { error } = await db.auth.signInWithPassword({ email: texto(f, 'email'), password: String(f.get('senha') ?? '') });
   if (error) return { erro: traduzir(error.message) };
-  redirect(destinoSeguro(texto(f, 'proximo')));
+  const destino = destinoSeguro(texto(f, 'proximo'));
+  // Quem administra ou ensina entra direto na área de gestão.
+  if (destino === '/conta') { const { data: { user } } = await db.auth.getUser(), { data: p } = await db.from('perfis').select('papel').eq('id', user?.id ?? '').maybeSingle(); if (p && p.papel !== 'aluno') redirect('/painel'); }
+  redirect(destino);
 }
 
 const nascimento = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data de nascimento.').refine((d) => d > '1900-01-01' && new Date(d) < new Date(), 'Confira a data de nascimento.');
@@ -86,4 +90,10 @@ export async function salvarPerfil(_: Estado, f: FormData): Promise<Estado> {
   }
   const { error } = await db.from('perfis').update({ nome, telefone: nulo(f, 'telefone'), estado: nulo(f, 'estado'), instrumento: nulo(f, 'instrumento'), data_nascimento: nasc, aceita_novidades: f.get('novidades') === 'on' }).eq('id', perfil.id);
   return error ? { erro: erroDoBanco(error) } : { ok: 'Dados salvos.' };
+}
+export async function querNovidades(): Promise<Estado> {
+  const { db, perfil } = await exigirLogin(), { error } = await db.from('perfis').update({ aceita_novidades: true }).eq('id', perfil.id);
+  if (error) return { erro: erroDoBanco(error) };
+  revalidatePath('/', 'layout');
+  return { ok: 'Aviso ligado. Você pode desligar em Minha área.' };
 }

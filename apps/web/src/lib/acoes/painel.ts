@@ -20,7 +20,7 @@ export async function salvarCurso(_: Estado, f: FormData): Promise<Estado> {
   const dados: Record<string, unknown> = {
     titulo, resumo: nulo(f, 'resumo'), descricao: nulo(f, 'descricao'), instrumento_id: num(f, 'instrumento_id'), trilha_id: num(f, 'trilha_id'), nivel: nulo(f, 'nivel'),
     formato: texto(f, 'formato') || 'gravado', professor_nome: texto(f, 'professor_nome') || perfil.nome || 'Alexandre Valladão', inicio: nulo(f, 'inicio'), fim: nulo(f, 'fim'),
-    libera_em: deCampoDataHora(texto(f, 'libera_em')), vagas: num(f, 'vagas'), gratuito, preco_mensal_centavos: gratuito ? null : preco, banner_url: nulo(f, 'banner_url'), ordem: Number(texto(f, 'ordem')) || 0,
+    libera_em: deCampoDataHora(texto(f, 'libera_em')), vagas: num(f, 'vagas'), gratuito, preco_mensal_centavos: gratuito ? null : preco, banner_url: nulo(f, 'banner_url'), em_breve: f.get('em_breve') === 'on', ordem: Number(texto(f, 'ordem')) || 0,
   };
   if (admin) dados.professor_id = nulo(f, 'professor_id');
   const pedido = texto(f, 'intencao');
@@ -84,7 +84,9 @@ export async function responder(_: Estado, f: FormData): Promise<Estado> {
   const { db } = await exigirEquipe();
   const resposta = texto(f, 'resposta');
   if (resposta.length < 2) return { erro: 'Escreva a resposta.' };
-  const { data, error } = await db.from('perguntas').update({ resposta: resposta.slice(0, 4000), respondida_em: new Date().toISOString(), visivel_turma: f.get('visivel_turma') === 'on' }).eq('id', id(f)).select('id');
+  const link = texto(f, 'video'), resposta_video = link ? codigoYoutube(link) : null;
+  if (link && !resposta_video) return { erro: 'O link do YouTube não foi reconhecido.' };
+  const { data, error } = await db.from('perguntas').update({ resposta_video, resposta: resposta.slice(0, 4000), respondida_em: new Date().toISOString(), visivel_turma: f.get('visivel_turma') === 'on' }).eq('id', id(f)).select('id');
   if (error || !data.length) return { erro: error ? erroDoBanco(error) : 'Você não tem permissão para responder.' };
   tudo();
   return { ok: 'Resposta enviada.' };

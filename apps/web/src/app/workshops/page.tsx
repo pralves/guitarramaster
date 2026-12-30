@@ -1,12 +1,19 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Pagina } from '@/components/Estrutura';
-import { CartaoWorkshop, Grade, Titulo, Vazio } from '@/components/Secoes';
+import { Convite, Duvidas, Faixa, Heroi, Lista, Passos } from '@/components/Blocos';
+import { Avisar } from '@/components/Avisar';
+import { CartaoWorkshop, Grade } from '@/components/Secoes';
 import { supabaseServidor } from '@/lib/supabase/server';
 import type { Workshop } from '@/lib/tipos';
-export const metadata: Metadata = { title: 'Workshops', description: 'Workshops presenciais de guitarra no Rio de Janeiro com Alexandre Valladão.' };
+export const metadata: Metadata = { title: 'Workshops de guitarra no Rio de Janeiro', description: 'Workshops presenciais com Alexandre Valladão: prática em grupo, vagas limitadas e inscrição on-line.' };
 export default async function Workshops() {
   const db = await supabaseServidor(), { data, error } = await db.from('workshops').select('*').eq('publicado', true).order('inicio'); if (error) throw new Error(error.message);
   const ws = (data ?? []) as Workshop[], prox = ws.filter((w) => new Date(w.inicio) > new Date()), fim = ws.filter((w) => new Date(w.inicio) <= new Date()).reverse();
-  return <Pagina><Titulo titulo="Workshops">Encontros presenciais de guitarra no Rio de Janeiro, com vagas limitadas.</Titulo>{prox.length ? <Grade>{prox.map((w) => <CartaoWorkshop key={w.id} w={w} />)}</Grade> : <Vazio>A próxima data será anunciada em breve. <Link className="elo" href="/cadastro">Crie sua conta</Link> e marque que quer receber novidades.</Vazio>}{fim.length > 0 && <section className="mt-14"><h2 className="titulo text-3xl">Já aconteceram</h2><Grade>{fim.map((w) => <CartaoWorkshop key={w.id} w={w} />)}</Grade></section>}</Pagina>;
+  return <main><Heroi titulo={<>Guitarra <span className="text-orange-400">ao vivo, de verdade</span></>} motivo="palco" acoes={<a className="btn" href="#agenda">Ver a agenda</a>}>Encontros presenciais no Rio de Janeiro. Você leva a guitarra, toca com outras pessoas e sai com correções que nenhum vídeo consegue dar.</Heroi>
+    <Faixa id="agenda" titulo="Próximas datas" texto="A inscrição é feita aqui no site e a vaga só é sua depois da confirmação.">{prox.length ? <Grade>{prox.map((w) => <CartaoWorkshop key={w.id} w={w} />)}</Grade> : <Convite motivo="palco" titulo="A próxima data será anunciada em breve" acao={<Avisar />}>Ligue o aviso para receber as novidades por e-mail assim que a data sair.</Convite>}</Faixa>
+    <Faixa clara titulo="Por que presencial"><Lista clara itens={[['Correção na hora', 'O professor vê suas mãos de perto e ajusta postura, palhetada e digitação.'], ['Tocar com gente', 'Ouvir, esperar a vez e responder a uma frase só se aprende tocando em grupo.'], ['Som de verdade', 'Timbre, volume e dinâmica com amplificador, não com fone de ouvido.'], ['Rede de contatos', 'Muita banda começa entre pessoas que se conheceram estudando.']]} /></Faixa>
+    <Faixa titulo="Como funciona"><Passos itens={[['Escolha a data', 'Veja tema, local, horário e quantas vagas restam.'], ['Garanta a vaga', 'Pague pelo Mercado Pago. A reserva dura uma hora enquanto você conclui.'], ['Venha tocar', 'Sua inscrição fica em Minha área, com o endereço e o horário.']]} />
+      <div className="mt-14 grid gap-8 rounded-2xl border border-white/10 bg-white/5 p-6 md:grid-cols-2 md:p-10"><div><h3 className="text-xl font-bold">O que levar</h3><ul className="mt-3 list-disc space-y-1.5 pl-5 text-slate-300"><li>Guitarra e cabo</li><li>Palhetas e um jogo de cordas reserva</li><li>Afinador, que pode ser o do celular</li><li>Caderno ou celular para anotar</li></ul></div><div><h3 className="text-xl font-bold">Como se preparar</h3><p className="mt-3 leading-relaxed text-slate-300">Faça o minicurso grátis antes de vir. Ele apresenta os esquemas usados pelo professor e você aproveita melhor o encontro.</p><p className="mt-4"><Link className="elo" href="/cursos/minicurso">Ver o minicurso</Link></p></div></div></Faixa>
+    {fim.length > 0 && <Faixa titulo="Já aconteceram"><Grade>{fim.map((w) => <CartaoWorkshop key={w.id} w={w} />)}</Grade></Faixa>}
+    <Duvidas itens={[['Preciso ter um nível mínimo?', 'Depende do tema. A página de cada workshop informa para quem ele foi pensado.'], ['Posso cancelar minha inscrição?', 'Sim. Você tem 7 dias a partir da compra on-line para pedir o reembolso, por e-mail.'], ['Tem workshop fora do Rio?', 'Por enquanto, os encontros são no Rio de Janeiro. Quem está longe pode fazer aula particular pelo Zoom.'], ['Menor de idade pode participar?', 'Pode, com o nome do responsável no cadastro.']]} /></main>;
 }

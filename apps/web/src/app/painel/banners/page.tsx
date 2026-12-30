@@ -1,3 +1,6 @@
+import Link from 'next/link';
+import { Dobra } from '@/components/Dobra';
+import { Cabeca, Estado, Linha } from '@/components/Painel';
 import { EnvioImagem } from '@/components/Envios';
 import { BotaoAcao, Formulario } from '@/components/Forms';
 import { apagarBanner, salvarBanner } from '@/lib/acoes/painel';
@@ -10,7 +13,7 @@ const Form = ({ b }: { b?: Banner }) => <Formulario acao={salvarBanner} classNam
   <label className="rotulo">Link<input className="campo" name="link" placeholder="/cursos/..." defaultValue={b?.link ?? ''} /></label><label className="rotulo">Texto do botão<input className="campo" name="texto_botao" defaultValue={b?.texto_botao ?? ''} maxLength={40} /></label>
   <label className="rotulo">Mostrar a partir de<input className="campo" type="datetime-local" name="inicio" defaultValue={campoDataHora(b?.inicio ?? null)} /></label><label className="rotulo">Até<input className="campo" type="datetime-local" name="fim" defaultValue={campoDataHora(b?.fim ?? null)} /></label>
   <label className="rotulo">Ordem<input className="campo" type="number" name="ordem" defaultValue={b?.ordem ?? 0} /></label><label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" name="ativo" defaultChecked={b?.ativo ?? true} /> Ativo</label><div><button className="btn mini">Salvar</button></div></Formulario>;
-export default async function Banners() {
-  const { db } = await exigirAdmin(), { data } = await db.from('banners').select('*').order('ordem'), bs = (data ?? []) as Banner[];
-  return <><h1 className="h2">Banners</h1><p className="mt-3 text-slate-300">Aparecem no carrossel do topo da página inicial, em 100% da largura.</p><div className="mt-8 space-y-3">{bs.map((b) => <details key={b.id} className="cartao"><summary className="font-bold">{b.titulo}{!b.ativo && <span className="ml-3 text-sm font-normal text-slate-400">desligado</span>}</summary><div className="mt-6 space-y-6"><Form b={b} /><form action={apagarBanner}><input type="hidden" name="id" value={b.id} /><BotaoAcao confirmar="Apagar este banner?">Apagar banner</BotaoAcao></form></div></details>)}<details className="cartao"><summary className="font-bold text-orange-300">Novo banner</summary><div className="mt-6"><Form key={bs.length} /></div></details></div></>;
+export default async function Banners({ searchParams }: { searchParams: Promise<{ novo?: string }> }) {
+  const { db } = await exigirAdmin(), { novo } = await searchParams, { data } = await db.from('banners').select('*').order('ordem'), bs = (data ?? []) as Banner[];
+  return <><Cabeca titulo="Banners" acao={<Link className="btn2 mini" href="/">Ver no site</Link>}>Aparecem no carrossel do topo da página inicial, em 100% da largura.</Cabeca><div className="mt-8 space-y-3">{bs.map((b) => <Linha key={b.id} img={b.imagem_url} motivo="palco" titulo={b.titulo} info={b.link ? `Leva para ${b.link}` : 'Sem link'} estado={<Estado tom={b.ativo ? 'ok' : 'neutro'}>{b.ativo ? 'Ligado' : 'Desligado'}</Estado>}><Form b={b} /><form action={apagarBanner}><input type="hidden" name="id" value={b.id} /><BotaoAcao confirmar="Apagar este banner?">Apagar banner</BotaoAcao></form></Linha>)}<Dobra key={`n${novo ?? ''}`} className="cartao" aberto={!!novo}><summary className="font-bold text-orange-300">Novo banner</summary><div className="mt-6"><Form key={bs.length} /></div></Dobra></div></>;
 }

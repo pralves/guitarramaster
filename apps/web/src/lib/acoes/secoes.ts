@@ -70,15 +70,15 @@ export async function salvarPedido(_: Estado, f: FormData): Promise<Estado> {
   return { ok: 'Pedido salvo.' };
 }
 export async function salvarConfigParticulares(_: Estado, f: FormData): Promise<Estado> {
-  const { db } = await exigirAdmin(), valor = reais(f, 'valor');
-  if (valor === undefined) return { erro: 'Escreva o valor assim: 120,00.' };
-  const { error } = await db.from('config_particulares').update({ aberta: f.get('aberta') === 'on', descricao: nulo(f, 'descricao'), valor_centavos: valor, duracao_min: inteiro(f, 'duracao_min') ?? 60 }).eq('id', 1);
+  const { db } = await exigirAdmin(), valor = reais(f, 'valor'), mensal = reais(f, 'valor_mensal');
+  if (valor === undefined || mensal === undefined) return { erro: 'Escreva o valor assim: 120,00.' };
+  const { error } = await db.from('config_particulares').update({ aberta: f.get('aberta') === 'on', descricao: nulo(f, 'descricao'), valor_centavos: valor, valor_mensal_centavos: mensal, aulas_mes: inteiro(f, 'aulas_mes') ?? 4, duracao_min: inteiro(f, 'duracao_min') ?? 60 }).eq('id', 1);
   if (error) return { erro: erroDoBanco(error) };
   tudo();
   return { ok: 'Página salva.' };
 }
 export async function salvarParticular(_: Estado, f: FormData): Promise<Estado> {
-  const { db } = await exigirEquipe(), status = texto(f, 'status'), valor = reais(f, 'valor', true), inicio = deCampoDataHora(texto(f, 'inicio')), zoom = texto(f, 'zoom_url');
+  const { db } = await exigirEquipe(), opcao = texto(f, 'opcao'), status = opcao ? 'confirmada' : texto(f, 'status'), valor = texto(f, 'plano') ? 0 : reais(f, 'valor', true), inicio = opcao && !Number.isNaN(Date.parse(opcao)) ? opcao : deCampoDataHora(texto(f, 'inicio')), zoom = texto(f, 'zoom_url');
   if (!['solicitada', 'confirmada', 'realizada', 'recusada', 'cancelada'].includes(status)) return { erro: 'Situação inválida.' };
   if (status === 'confirmada' && (!inicio || valor == null)) return { erro: 'Para confirmar, informe data, horário e valor.' };
   if (valor === undefined) return { erro: 'Escreva o valor assim: 120,00.' };
@@ -89,6 +89,24 @@ export async function salvarParticular(_: Estado, f: FormData): Promise<Estado> 
   if (s.error) return { erro: erroDoBanco(s.error) };
   tudo();
   return { ok: 'Aula salva.' };
+}
+export async function criarHorario(_: Estado, f: FormData): Promise<Estado> {
+  const { db } = await exigirEquipe(), inicio = texto(f, 'inicio'), fim = texto(f, 'fim'), dias = [...new Set(f.getAll('dia').map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (!dias.length) return { erro: 'Marque pelo menos um dia.' };
+  if (!/^\d\d:\d\d$/.test(inicio) || !/^\d\d:\d\d$/.test(fim) || fim <= inicio) return { erro: 'O fim precisa ser depois do início.' };
+  const { error } = await db.from('disponibilidade').insert(dias.map((dia_semana) => ({ dia_semana, inicio, fim })));
+  if (error) return { erro: error.code === '23505' ? 'Já existe um período começando nesse horário em um dos dias.' : erroDoBanco(error) };
+  tudo();
+  return { ok: 'Período incluído.' };
+}
+export async function apagarHorario(f: FormData) { const { db } = await exigirEquipe(); await db.from('disponibilidade').delete().eq('id', id(f)); tudo(); }
+/** Ordem e destaques da loja. */
+export async function mudarVitrine(f: FormData) {
+  const { db } = await exigirAdmin(), acao = texto(f, 'acao'), { data } = await db.from('produtos').select('id,ordem,destaque').eq('ativo', true).order('ordem').order('titulo'), l = data ?? [], i = l.findIndex((p) => p.id === id(f)), p = l[i];
+  if (!p) return;
+  if (acao === 'destaque') { if (p.destaque || l.filter((x) => x.destaque).length < 4) await db.from('produtos').update({ destaque: !p.destaque }).eq('id', p.id); }
+  else { const j = acao === 'subir' ? i - 1 : i + 1; if (l[j]) { [l[i], l[j]] = [l[j]!, p]; for (const [n, x] of l.entries()) if (x.ordem !== n + 1) await db.from('produtos').update({ ordem: n + 1 }).eq('id', x.id); } }
+  tudo();
 }
 /** Fila de aprovação de publicações, anúncios e currículos. */
 export async function moderar(_: Estado, f: FormData): Promise<Estado> {
